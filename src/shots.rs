@@ -52,6 +52,7 @@ fn sample() -> Ui {
         tagged(league(account("Flex queue", "sample-flex"), (6, 4, 12), (9, 0, 312)), &["LOL", "TFT"]),
     ];
     ui.updates = Updates::Idle;
+    ui.show_ranks = true;
     ui.last = Some("Smurf".into());
     ui.launch = Some("valorant.live".into());
     ui.startup = true;

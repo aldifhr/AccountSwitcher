@@ -204,6 +204,7 @@ pub fn load(app: &mut App) {
     let chosen = app.ui.deceive_path.is_some() && app.ui.deceive_sha256.is_some();
     app.ui.deceive = chosen && prefs::get_bool(prefs::USE_DECEIVE, false);
     app.ui.show_usernames = prefs::get_bool(prefs::SHOW_USERNAMES, true);
+    app.ui.show_ranks = prefs::show_ranks();
     app.ui.startup = prefs::starts_with_windows();
 }
 

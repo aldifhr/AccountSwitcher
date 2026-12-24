@@ -11,6 +11,8 @@ What changed in each version of AccountSwitcher, newest first.
   Settings, and clicking the announcement opens the releases page to download it yourself.
 - Releases are built and tested by public CI (`.github/workflows/build.yml`) instead of on a
   private PC, with `SHA256SUMS.txt` published beside the executable.
+- Ranks are now off by default, behind a **Ranks** tick box in Settings. While it is unticked,
+  AccountSwitcher does not read the Riot Client's lockfile or token and makes no rank requests.
 - The Riot Client and a leftover Deceive are now asked to close and given a short grace before
   being ended, like games already were.
 

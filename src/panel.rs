@@ -73,6 +73,8 @@ pub enum Act {
     Ask,
     /// Show the Riot usernames in the account list.
     Usernames,
+    /// Show account ranks (off by default; reading them uses Riot's undocumented rank servers).
+    Ranks,
     Startup,
     /// Start the Riot Client through Deceive (the first time asks for the program).
     Deceive,
@@ -128,6 +130,7 @@ impl Act {
             Act::LaunchMenu => 15,
             Act::ThemeMenu => 16,
             Act::Stop => 17,
+            Act::Ranks => 18,
         }
     }
 }
@@ -444,6 +447,8 @@ pub struct Ui {
     /// Where the mouse button went down, in panel coordinates before scrolling.
     pub press_y: f32,
     pub show_usernames: bool,
+    /// Show (and read) account ranks; off by default, see `prefs::SHOW_RANKS`.
+    pub show_ranks: bool,
     pub startup: bool,
     /// An index of `APPEARANCES`.
     pub appearance: usize,
@@ -502,6 +507,9 @@ impl Ui {
     /// The rank account `a`'s row shows: the chosen game's; with the Riot Client alone, the game
     /// it is tagged for, or VALORANT's when it has no tag or several.
     pub fn badge(&self, a: &Account) -> Option<Badge> {
+        if !self.show_ranks {
+            return None;
+        }
         let game = match (self.filter_tag(), a.tags.as_slice()) {
             (Some(t), _) => t,
             (None, [only]) => only.as_str(),
@@ -554,6 +562,7 @@ impl Ui {
             drag: None,
             press_y: 0.0,
             show_usernames: true,
+            show_ranks: false,
             startup: false,
             appearance: 0,
             accent: 0,
@@ -820,6 +829,7 @@ pub enum Anim {
     Startup = 11,
     Usernames = 12,
     Deceive = 13,
+    Ranks = 16,
     /// A menu fading and rising in as it opens.
     Menu = 14,
     /// Focus ring of text box n: this plus n.
@@ -857,6 +867,7 @@ const K_ASK: u32 = Anim::Ask as u32;
 const K_USERNAMES: u32 = Anim::Usernames as u32;
 const K_STARTUP: u32 = Anim::Startup as u32;
 const K_DECEIVE: u32 = Anim::Deceive as u32;
+const K_RANKS: u32 = Anim::Ranks as u32;
 
 /// Shown while a chosen Deceive is checked with GitHub.
 const DECEIVE_CHECKING: &str = "Checking Deceive\u{2026}";
@@ -1703,6 +1714,7 @@ fn settings_view(c: &mut Cv, ui: &Ui) -> f32 {
     y += SET_ROW_H;
     y += c.rule(y);
     y += c.check_row(y, K_USERNAMES, "Usernames", ui.show_usernames, Act::Usernames);
+    y += c.check_row(y, K_RANKS, "Ranks", ui.show_ranks, Act::Ranks);
     y += c.check_row(y, K_ASK, "Ask to close games", ui.ask, Act::Ask);
     y += c.check_row(y, K_STARTUP, "Startup", ui.startup, Act::Startup);
     // Deceive: which copy is used; clicking chooses another.
@@ -1814,4 +1826,30 @@ fn form_view(c: &mut Cv, ui: &Ui, f: &Form) -> f32 {
     }
     c.buttons(y, &[("Cancel", Act::Cancel, Btn::Quiet), ("Save", Act::Save, Btn::Main)]);
     y + FOOT_H
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn ranked() -> Account {
+        Account {
+            nickname: "Main".into(),
+            username: "main".into(),
+            known: true,
+            rank: Some(Rank { tier: 13, rr: 45 }),
+            solo: None,
+            tft: None,
+            tags: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn ranks_are_off_by_default_and_hidden_until_turned_on() {
+        let mut ui = Ui::new();
+        assert!(!ui.show_ranks);
+        assert!(ui.badge(&ranked()).is_none());
+        ui.show_ranks = true;
+        assert!(ui.badge(&ranked()).is_some());
+    }
 }

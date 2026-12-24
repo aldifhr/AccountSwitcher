@@ -24,6 +24,10 @@ pub const ACCOUNT_ORDER: &str = "AccountOrder";
 /// Each account's game tags: one line per tagged account, its nickname, a tab, then the games'
 /// short labels from `riot::LAUNCH_TARGETS` separated by spaces ("Daily\tVAL LOL").
 pub const ACCOUNT_TAGS: &str = "AccountTags";
+/// 1 shows account ranks. Off by default: reading ranks asks the local Riot Client who is
+/// signed in and then Riot's undocumented rank servers, so it happens only when the player
+/// turns it on in Settings.
+pub const SHOW_RANKS: &str = "ShowRanks";
 /// 1 starts the Riot Client through Deceive, which shows the player as offline in Riot's chat.
 pub const USE_DECEIVE: &str = "UseDeceive";
 /// AccountSwitcher's own copy of the Deceive program the player chose (see `deceive`). Kept when
@@ -91,6 +95,11 @@ pub fn get_dword_at(path: &str, name: &str) -> Option<u32> {
 
 pub fn get_bool(name: &str, default: bool) -> bool {
     get_dword_at(&profile::registry_key(), name).map_or(default, |v| v != 0)
+}
+
+/// Whether ranks may be read and shown (off unless the player turned them on).
+pub fn show_ranks() -> bool {
+    get_bool(SHOW_RANKS, false)
 }
 
 pub fn set_bool(name: &str, on: bool) {

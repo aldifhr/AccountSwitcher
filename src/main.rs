@@ -485,6 +485,10 @@ fn on_switched(app: &mut App, done: Switched) {
 /// Looks for ranks on a worker thread: after a switch to `bind`, waiting for its sign-in to finish
 /// so its player id can be learned; otherwise only if someone is signed in now.
 fn read_ranks(app: &mut App, bind: Option<String>) {
+    // Ranks are off by default: no lockfile, token or rank request at all until turned on.
+    if !prefs::show_ranks() {
+        return;
+    }
     let (saved, _) = accounts::list(&app.store);
     let username =
         bind.as_ref().and_then(|b| saved.iter().find(|a| accounts::same(&a.nickname, b))).map(|a| a.username.clone());
@@ -514,7 +518,8 @@ fn read_ranks(app: &mut App, bind: Option<String>) {
 /// Client is running, and the last look was a while ago.
 pub fn refresh_ranks(app: &mut App) {
     let due = app.ranks_read_at.is_none_or(|t| t.elapsed() >= RANK_EVERY);
-    if app.reading_ranks == 0
+    if prefs::show_ranks()
+        && app.reading_ranks == 0
         && app.ui.busy.is_none()
         && due
         && app.ui.accounts.iter().any(|a| a.known)
@@ -663,6 +668,14 @@ fn act(app: &mut App, a: Act) {
         Act::Usernames => {
             app.ui.show_usernames = !app.ui.show_usernames;
             prefs::set_bool(prefs::SHOW_USERNAMES, app.ui.show_usernames);
+            flyout::refresh(app);
+        }
+        Act::Ranks => {
+            app.ui.show_ranks = !app.ui.show_ranks;
+            prefs::set_bool(prefs::SHOW_RANKS, app.ui.show_ranks);
+            if app.ui.show_ranks {
+                refresh_ranks(app);
+            }
             flyout::refresh(app);
         }
         Act::Ask => {

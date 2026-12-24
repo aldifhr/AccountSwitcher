@@ -147,6 +147,7 @@ fn sample() -> Ui {
     ui.accounts[2].solo = Some(Ladder { tier: 4, division: 2, lp: 45 });
     ui.accounts[3].tft = Some(Ladder { tier: 5, division: 4, lp: 12 });
     ui.last = Some("Smurf".into());
+    ui.show_ranks = true;
     ui.accent = 1;
     ui.startup = true;
     ui.deceive_path = Some("Deceive.exe".into());

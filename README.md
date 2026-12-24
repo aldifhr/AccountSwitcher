@@ -39,7 +39,7 @@ the clock.
   enter its Riot username and password.
 - **Switch:** click an account. AccountSwitcher signs you in to it, first signing the Riot Client out of any account
   it kept signed in ("Stay signed in"). The green dot shows the account you used last.
-- **Ranks:** each account shows its rank for the game picked at the bottom: VALORANT's icon and RR, or League of
+- **Ranks (off by default):** tick **Ranks** in Settings to show them. Each account then shows its rank for the game picked at the bottom: VALORANT's icon and RR, or League of
   Legends' (Solo/Duo) or Teamfight Tactics' emblem, division and LP. With **Riot Client** picked, it shows the rank
   of the game the account is tagged for. A rank shows once you've signed in to the account through AccountSwitcher.
   VALORANT ranks are read while you're signed in to the Riot Client; League and TFT ranks while League or TFT is
@@ -56,6 +56,8 @@ the clock.
   account and press **Alt+Up** or **Alt+Down**. The order is kept.
 - **Settings** (the sliders button at the bottom): choose a light or dark look and a colour, then tick or untick:
   - **Usernames:** show each account's Riot username. Untick it to hide them, which is handy when streaming.
+  - **Ranks:** show each account's rank. Unticked (the default), AccountSwitcher does not read ranks at all:
+    no asking the Riot Client who is signed in, and no rank requests to Riot.
   - **Ask to close games:** ask before closing a running game. Unticked, switching closes it straight away.
   - **Startup:** start AccountSwitcher with Windows.
 - **Appear offline:** if you use [Deceive](https://github.com/molenzwiebel/Deceive), tick **Deceive** and choose
@@ -87,7 +89,7 @@ run it to install. To check any time, open **Settings** and click the version nu
 Your passwords are kept by Windows on your PC, and AccountSwitcher only ever enters them into the Riot Client. It
 doesn't collect anything about you.
 
-To show ranks, AccountSwitcher asks the Riot Client on your PC who is signed in, then asks Riot's VALORANT servers
+Ranks are off unless you tick **Ranks** in Settings. To show them, AccountSwitcher asks the Riot Client on your PC who is signed in, then asks Riot's VALORANT servers
 for your saved accounts' ranks, the same way the game does. League and TFT ranks come from the League client on
 your PC while it's open. Riot doesn't document either for other apps. The ranks stay on your PC.
 
