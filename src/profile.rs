@@ -136,4 +136,3 @@ pub fn deceive_releases() -> Option<PathBuf> {
 pub fn update_feed() -> Option<PathBuf> {
     test_dir("ACCOUNTSWITCHER_UPDATE_FEED")
 }
-

@@ -2616,10 +2616,8 @@ fn a_newer_release_is_only_announced_never_installed() {
     std::thread::sleep(Duration::from_secs(2));
     let new = next(Version::current());
     publish(&h.root.join("feed"), new);
-    let announced = format!(
-        "Version {}. Update {new} available. Open the releases page to download it",
-        Version::current()
-    );
+    let announced =
+        format!("Version {}. Update {new} available. Open the releases page to download it", Version::current());
     assert!(wait(20, || h.has(&announced)), "{:?}", h.names());
     std::thread::sleep(Duration::from_secs(3));
     assert_eq!(std::fs::read(&exe).unwrap(), before, "a newer release installed itself");
