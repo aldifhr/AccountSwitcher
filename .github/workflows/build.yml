@@ -35,7 +35,14 @@ jobs:
         run: cargo fmt --check
 
       - name: Test
-        run: cargo test --locked
+        shell: pwsh
+        # env.ps1 loads the MSVC tools and Windows SDK, rc.exe included: without it the app and
+        # the tests' Deceive stand-in are built without version information, and the Deceive and
+        # self-install tests fail on programs that don't name themselves.
+        run: |
+          . .\scripts\env.ps1
+          cargo test --locked
+          if ($LASTEXITCODE -ne 0) { throw 'tests failed' }
 
       - name: Build release executable
         shell: pwsh
