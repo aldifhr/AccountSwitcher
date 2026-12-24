@@ -1,0 +1,77 @@
+name: build
+
+# Builds and tests this fork in public, so a release executable can be checked against the
+# source it claims to come from: every push and pull request builds on a GitHub-hosted Windows
+# runner, and a version tag (v<version>, matching Cargo.toml) also publishes the executable and
+# its SHA256SUMS.txt to that tag's GitHub Release. Nothing is built or signed on a private PC.
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    permissions:
+      # Only the release step needs to write, and only on a tag; see its condition.
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust (stable, MSVC)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+          components: rustfmt
+
+      - name: Check formatting
+        run: cargo fmt --check
+
+      - name: Test
+        run: cargo test --locked
+
+      - name: Build release executable
+        shell: pwsh
+        run: |
+          . .\scripts\env.ps1
+          Invoke-ReleaseBuild
+          if ($LASTEXITCODE -ne 0) { throw 'release build failed' }
+
+      - name: Package executable and checksums
+        shell: pwsh
+        run: |
+          $version = (Select-String -Path Cargo.toml -Pattern '^version = "(.+)"').Matches[0].Groups[1].Value
+          if ($env:GITHUB_REF -like 'refs/tags/*' -and $env:GITHUB_REF_NAME -ne "v$version") {
+            throw "Tag $env:GITHUB_REF_NAME does not match Cargo.toml version $version"
+          }
+          New-Item -ItemType Directory -Force dist | Out-Null
+          $exe = "AccountSwitcher-$version.exe"
+          Copy-Item target\release\accountswitcher.exe "dist\$exe"
+          $hash = (Get-FileHash -LiteralPath "dist\$exe" -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash *$exe" | Set-Content -Encoding ascii dist\SHA256SUMS.txt
+          Get-Content dist\SHA256SUMS.txt
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: AccountSwitcher-windows
+          path: |
+            dist/*.exe
+            dist/SHA256SUMS.txt
+          if-no-files-found: error
+
+      - name: Publish to the tag's GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/*.exe
+            dist/SHA256SUMS.txt
+          fail_on_unmatched_files: true
