@@ -242,6 +242,11 @@ impl Harness {
         }
     }
 
+    /// Ranks on, as a player who ticked Settings > Ranks has them (off by default).
+    fn show_ranks(&self) {
+        self.set_dword("ShowRanks", 1);
+    }
+
     fn set_string(&self, name: &str, v: &str) {
         let wide: Vec<u16> = v.encode_utf16().chain(Some(0)).collect();
         unsafe {
@@ -2329,6 +2334,7 @@ const STRANGER_ID: &str = "aaaaaaaa-0000-4000-8000-000000000003";
 #[test]
 fn each_account_shows_its_rank_once_it_has_signed_in() {
     let mut h = Harness::new("ranks");
+    h.show_ranks();
     let riot = FakeRiotApi::start(&mut h);
     riot.player("sample-daily", DAILY_ID, vec![(ACT_NOW, 13, 45), (ACT_NOW, 12, 90)]);
     // Smurf's last ranked match was in an earlier act.
@@ -2378,6 +2384,7 @@ fn each_account_shows_its_rank_once_it_has_signed_in() {
 #[test]
 fn league_and_tft_ranks_show_for_the_game_chosen() {
     let mut h = Harness::new("leagueranks");
+    h.show_ranks();
     let riot = FakeRiotApi::start(&mut h);
     // A PC with League but not VALORANT: there is no VALORANT log, so no VALORANT rank is read,
     // but each account's player id is still learned.
@@ -2461,6 +2468,7 @@ fn league_and_tft_ranks_show_for_the_game_chosen() {
 #[test]
 fn a_rank_is_never_kept_for_the_wrong_account() {
     let mut h = Harness::new("rankwrong");
+    h.show_ranks();
     let riot = FakeRiotApi::start(&mut h);
     riot.player("sample-daily", DAILY_ID, vec![(ACT_NOW, 13, 45)]);
     riot.player("someone-else", STRANGER_ID, vec![(ACT_NOW, 27, 400)]);
@@ -2496,6 +2504,7 @@ fn a_rank_is_never_kept_for_the_wrong_account() {
 #[test]
 fn a_switch_puts_right_a_player_id_kept_for_the_wrong_account() {
     let mut h = Harness::new("rankrebind");
+    h.show_ranks();
     let riot = FakeRiotApi::start(&mut h);
     riot.player("sample-daily", DAILY_ID, vec![(ACT_NOW, 13, 45)]);
     riot.player("sample-alt", SMURF_ID, vec![(ACT_NOW, 20, 10)]);
@@ -2546,6 +2555,7 @@ fn a_switch_puts_right_a_player_id_kept_for_the_wrong_account() {
 #[test]
 fn a_rank_is_read_even_when_signing_in_takes_over_a_minute() {
     let mut h = Harness::new("rankslow");
+    h.show_ranks();
     let riot = FakeRiotApi::start(&mut h);
     riot.player("sample-daily", DAILY_ID, vec![(ACT_NOW, 13, 45)]);
     h.add_account("Daily", "sample-daily", "made-up-1");
