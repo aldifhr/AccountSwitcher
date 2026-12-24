@@ -5,6 +5,7 @@ use windows::Win32::Graphics::Direct2D::Common::D2D_RECT_F;
 
 use accountswitcher::rank::{Badge, Ladder, Rank};
 use accountswitcher::riot::LAUNCH_TARGETS;
+use accountswitcher::update::Version;
 
 use crate::gfx::{rect, Align, Font, Gfx, Paint, Rgb, Theme};
 
@@ -243,9 +244,9 @@ pub enum Updates {
     Idle,
     Checking,
     UpToDate,
-    /// An update is in place; the app restarts into it once no switch, rank read or Deceive
-    /// choice is running.
-    Ready,
+    /// A newer release exists. It is never installed by the app; clicking opens the releases
+    /// page so the user can download it themselves.
+    Available(Version),
 }
 
 /// The panel's colour scheme: follow Windows, or always light or dark.
@@ -1431,8 +1432,8 @@ impl Cv<'_, '_> {
         SET_ROW_H
     }
 
-    /// The Settings foot: the version (which checks for an update when clicked, in the installed
-    /// copy) and Quit, which also stops a running switch. Returns its height.
+    /// The Settings foot: the version (which checks for an update when clicked, and opens the
+    /// releases page when one is available) and Quit, which also stops a running switch. Returns its height.
     fn settings_footer(&mut self, y: f32, updates: &Updates) -> f32 {
         let t = *self.t;
         let h = self.footer_band(y);
@@ -1440,29 +1441,27 @@ impl Cv<'_, '_> {
         let label = match updates {
             Updates::Checking => "Checking\u{2026}".to_string(),
             Updates::UpToDate => "Up to date".to_string(),
-            Updates::Ready => "Update ready".to_string(),
+            Updates::Available(v) => format!("Update {v} available"),
             _ => format!("Version {version}"),
         };
         let top = y + FOOT_BTN_Y;
         let tw = self.measure(&label, Font::Small, 200.0).0.ceil();
         let area = rect(EDGE - 6.0, top, tw + 12.0, FOOT_BTN_H);
-        let clickable = matches!(updates, Updates::Idle | Updates::UpToDate);
+        let clickable = matches!(updates, Updates::Idle | Updates::UpToDate | Updates::Available(_));
         let k = if clickable { self.hover_t(Act::CheckUpdates) } else { 0.0 };
         self.line(&label, Font::Small, rect(EDGE, top, tw + 4.0, FOOT_BTN_H), t.faint.mix(t.muted, k), Align::Left);
         if clickable {
-            let spoken = if matches!(updates, Updates::UpToDate) {
-                format!("Version {version}, up to date. Check for updates")
-            } else {
-                format!("Version {version}. Check for updates")
+            let spoken = match updates {
+                Updates::UpToDate => format!("Version {version}, up to date. Check for updates"),
+                Updates::Available(v) => {
+                    format!("Version {version}. Update {v} available. Open the releases page to download it")
+                }
+                _ => format!("Version {version}. Check for updates"),
             };
             self.control(area, 8.0, Act::CheckUpdates, || spoken, ControlKind::Button, true, None);
-        } else if matches!(updates, Updates::Checking | Updates::Ready) {
+        } else if matches!(updates, Updates::Checking) {
             // Not clickable, but a screen reader still hears where the update is.
-            let spoken = if matches!(updates, Updates::Ready) {
-                "Update ready. AccountSwitcher restarts soon"
-            } else {
-                "Checking for updates"
-            };
+            let spoken = "Checking for updates";
             self.control(area, 8.0, Act::CheckUpdates, || spoken.into(), ControlKind::Button, false, None);
         }
         let w = self.button_width("Quit", true);

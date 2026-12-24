@@ -4,6 +4,16 @@ What changed in each version of AccountSwitcher, newest first.
 
 ## [Unreleased]
 
+### Changed
+
+- This fork never downloads or installs an update by itself: the automatic/mandatory update and
+  the upstream release-signing key are gone. A newer release of this fork is announced in
+  Settings, and clicking the announcement opens the releases page to download it yourself.
+- Releases are built and tested by public CI (`.github/workflows/build.yml`) instead of on a
+  private PC, with `SHA256SUMS.txt` published beside the executable.
+- The Riot Client and a leftover Deceive are now asked to close and given a short grace before
+  being ended, like games already were.
+
 ## [0.3.0] - 2026-12-23
 
 ### Fixed
@@ -258,7 +268,7 @@ An important update, so it installs by itself in the background.
 - Settings: theme, accent colour, showing usernames, asking before closing a game, and starting with Windows.
 - The app installs itself, and updates itself when you choose to.
 
-[Unreleased]: https://github.com/ahizechi/AccountSwitcher/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/aldifhr/AccountSwitcher/compare/v0.3.0...HEAD
 [0.3.0]: https://github.com/ahizechi/AccountSwitcher/compare/v0.2.14...v0.3.0
 [0.2.14]: https://github.com/ahizechi/AccountSwitcher/compare/v0.2.13...v0.2.14
 [0.2.13]: https://github.com/ahizechi/AccountSwitcher/compare/v0.2.12...v0.2.13

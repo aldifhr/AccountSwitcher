@@ -9,7 +9,8 @@ The things that matter most:
 
 - **Saved passwords:** anything that could let a saved password end up anywhere other than the Riot Client's own
   password box.
-- **Updates:** anything that could make AccountSwitcher install a file that isn't a genuine, signed release.
+- **Updates:** anything that could make AccountSwitcher download or install a file by itself, or announce an
+  update from anywhere other than this fork's releases.
 - **Closing programs:** anything that could make AccountSwitcher close a program that isn't the Riot Client or a
   Riot game.
 
@@ -23,13 +24,15 @@ The things that matter most:
 - **Closing programs:** the app only closes the Riot Client from the folder Riot's install records name, and Riot
   games from Riot's game folders or by the exact names of Riot's game programs. If **Ask to close games** is ticked,
   it asks first.
-- **Updates:** the app only downloads from this repository's releases on GitHub, and only installs a file whose
-  checksum list carries a valid digital signature from the key built into the app and whose checksum matches.
+- **Updates:** the app never downloads or installs an update. It only checks this fork's GitHub releases for a
+  newer version and announces it in Settings; clicking the announcement opens the releases page, and the user
+  downloads and installs the executable themselves. Releases are built by public CI from this source, with a
+  `SHA256SUMS.txt` to verify the download against. No release-signing key is trusted.
 - It needs no administrator rights and installs no service or driver. It collects nothing about you.
 
 ## For reviewers
 
-Relevant code: passwords in `src/creds.rs`, `src/signin.rs` and `src/form.rs`; updates in `src/update.rs`,
-`src/install.rs` and `scripts/release.ps1`; closing programs in `src/procs.rs`, `src/switch.rs` and `src/riot.rs`.
-The update signature is ECDSA P-256 over `SHA256SUMS.txt`; the file's SHA-256 must match that list, and every
-address, including redirects, must be GitHub's.
+Relevant code: passwords in `src/creds.rs`, `src/signin.rs` and `src/form.rs`; update checks in
+`src/update.rs` and `src/updating.rs`, releases in `.github/workflows/build.yml`; closing programs in
+`src/procs.rs`, `src/switch.rs` and `src/riot.rs`. The only update address contacted is this fork's
+`releases/latest` page on `github.com`, including its redirect.

@@ -29,18 +29,18 @@ feeds, so they never touch your own and nothing appears on screen. They never co
   `HKEY_CURRENT_USER\Software\AccountSwitcher`.
 - The Riot Client's location comes from Riot's install records in `%ProgramData%\Riot Games`. Sign-in uses Windows UI
   Automation (the interface screen readers use); no keystrokes are sent.
-- Updates come from this repository's latest GitHub release, without GitHub's API. Every 10 minutes the app reads
-  where `github.com/<repo>/releases/latest` redirects; only when that tag is newer does it download the release's
-  `SHA256SUMS.txt` and `SHA256SUMS.txt.sig` together. The list must carry a valid ECDSA P-256 signature from a key
-  built into the app. The app installs the release by itself only when that signed list names a minimum version
-  above the one running (`release.ps1 -Mandatory` sets it, and later releases keep it); clicking the version in
-  Settings installs any newer release, downloading the executable alongside the list. The executable must match its
-  SHA-256 in the list. The new file is swapped in at once and the app restarts into it when its panel is closed and
-  it isn't signing in.
-
+- Updates are check-only. Every 10 minutes the app reads where
+  `github.com/aldifhr/AccountSwitcher/releases/latest` redirects; a newer tag is announced in Settings, and
+  clicking the announcement opens the releases page in the browser. The app never downloads or installs an
+  update, and trusts no release-signing key: this fork has none, and the upstream maintainer's key is not
+  trusted here. The user downloads the executable themselves and can verify its SHA-256 against the release's
+  `SHA256SUMS.txt`.
 ## Releases
 
-Releases are built, signed and published from the maintainer's PC with `scripts\release.ps1`.
-It uploads to a draft release, checks the draft and only then publishes it, so a failed run leaves
-nothing public. Run it again to finish: a tag already on this commit is kept (with its minimum
-version) and the draft is filled again. A published release is never changed.
+Releases are built by public CI (`.github/workflows/build.yml`) on a GitHub-hosted Windows runner:
+formatting check, `cargo test`, then the release build. Every run uploads the executable and
+`SHA256SUMS.txt` as a workflow artifact; pushing a version tag (`v<version>`, matching
+`Cargo.toml`) also attaches both to that tag's GitHub Release. Nothing is built or signed on a
+private PC, so anyone can compare a release executable's SHA-256 with `SHA256SUMS.txt` and read
+the exact source and build log it came from. There is no release-signing key and no mandatory
+update mechanism.

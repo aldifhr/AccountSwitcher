@@ -132,13 +132,8 @@ pub fn deceive_releases() -> Option<PathBuf> {
     test_dir("ACCOUNTSWITCHER_DECEIVE_RELEASES")
 }
 
-/// A folder holding `latest.json` and the release files, read instead of GitHub (tests only).
+/// A folder holding `latest.json`, read instead of GitHub (tests only).
 pub fn update_feed() -> Option<PathBuf> {
     test_dir("ACCOUNTSWITCHER_UPDATE_FEED")
 }
 
-/// An extra release key to trust, as base64 (tests only).
-pub fn update_test_key() -> Option<String> {
-    name()?;
-    std::env::var("ACCOUNTSWITCHER_UPDATE_KEY").ok()
-}

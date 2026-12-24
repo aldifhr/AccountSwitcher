@@ -26,7 +26,6 @@ use accountswitcher::update::{self, Version};
 use desktop::{Child, Desktop};
 use windows::core::{w, Interface, HSTRING, PCWSTR};
 use windows::Win32::Foundation::*;
-use windows::Win32::Security::Cryptography::*;
 use windows::Win32::System::Com::{CoInitializeEx, COINIT_MULTITHREADED};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::System::Registry::*;
@@ -2582,81 +2581,10 @@ fn a_lockfile_left_by_a_closed_client_is_ignored() {
 
 // ---- Installing and updating ------------------------------------------------------------------
 
-fn base64(bytes: &[u8]) -> String {
-    const T: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-    let mut out = String::new();
-    for c in bytes.chunks(3) {
-        let n = (c[0] as u32) << 16 | (*c.get(1).unwrap_or(&0) as u32) << 8 | *c.get(2).unwrap_or(&0) as u32;
-        for i in 0..4 {
-            out.push(if i <= c.len() { T[(n >> (18 - 6 * i) & 63) as usize] as char } else { '=' });
-        }
-    }
-    out
-}
-
-/// A throwaway release key: (public key as the app takes it, a signer).
-struct Key(BCRYPT_KEY_HANDLE);
-
-impl Key {
-    fn new() -> Key {
-        unsafe {
-            let mut alg = BCRYPT_ALG_HANDLE::default();
-            BCryptOpenAlgorithmProvider(
-                &mut alg,
-                BCRYPT_ECDSA_P256_ALGORITHM,
-                None,
-                BCRYPT_OPEN_ALGORITHM_PROVIDER_FLAGS(0),
-            )
-            .ok()
-            .unwrap();
-            let mut key = BCRYPT_KEY_HANDLE::default();
-            BCryptGenerateKeyPair(alg, &mut key, 256, 0).ok().unwrap();
-            BCryptFinalizeKeyPair(key, 0).ok().unwrap();
-            Key(key)
-        }
-    }
-
-    fn public(&self) -> String {
-        let mut blob = vec![0u8; 256];
-        let mut len = 0u32;
-        unsafe { BCryptExportKey(self.0, None, BCRYPT_ECCPUBLIC_BLOB, Some(&mut blob), &mut len, 0).ok().unwrap() };
-        base64(&blob[..len as usize])
-    }
-
-    fn sign(&self, data: &[u8]) -> String {
-        let hash = update::sha256(data).unwrap();
-        let mut sig = vec![0u8; 64];
-        let mut len = 0u32;
-        unsafe { BCryptSignHash(self.0, None, &hash, Some(&mut sig), &mut len, BCRYPT_FLAGS(0)).ok().unwrap() };
-        base64(&sig[..len as usize])
-    }
-}
-
-/// This build with its version resource changed to `v`, standing in for a newer release.
-fn build_as(v: Version) -> Vec<u8> {
-    let mut exe = std::fs::read(APP).unwrap();
-    let at = exe.windows(4).position(|w| w == [0xBD, 0x04, 0xEF, 0xFE]).expect("VS_FIXEDFILEINFO");
-    let ms = ((v.0 as u32) << 16 | v.1 as u32).to_le_bytes();
-    let ls = ((v.2 as u32) << 16).to_le_bytes();
-    exe[at + 8..at + 12].copy_from_slice(&ms);
-    exe[at + 12..at + 16].copy_from_slice(&ls);
-    exe
-}
-
-/// A release feed in `dir`: `v` as the latest release, with its files signed by `key`. `minimum`:
-/// the version its signed list says every older copy must update from (release.ps1 -Mandatory sets
-/// it to `v`).
-fn publish(dir: &Path, v: Version, exe: &[u8], key: &Key, minimum: Option<Version>) {
+/// A release feed in `dir`: `v` as the latest release. The app only reads the tag; it never
+/// downloads or installs anything from a feed.
+fn publish(dir: &Path, v: Version) {
     std::fs::create_dir_all(dir).unwrap();
-    let name = update::exe_name(v);
-    let hash = update::hex(&update::sha256(exe).unwrap());
-    let mut sums = format!("{hash} *{name}\n");
-    if let Some(m) = minimum {
-        sums += &format!("{}{m}\n", update::MINIMUM_LINE);
-    }
-    std::fs::write(dir.join(&name), exe).unwrap();
-    std::fs::write(dir.join("SHA256SUMS.txt"), &sums).unwrap();
-    std::fs::write(dir.join("SHA256SUMS.txt.sig"), key.sign(sums.as_bytes()) + "\n").unwrap();
     std::fs::write(dir.join("latest.json"), format!("{{\"tag_name\": \"v{v}\"}}")).unwrap();
 }
 
@@ -2665,239 +2593,51 @@ fn next(v: Version) -> Version {
 }
 
 /// Installs this build into the test's install folder and points the app at a feed.
-fn installed(h: &mut Harness, key: &Key) -> PathBuf {
+fn installed(h: &mut Harness) -> PathBuf {
     let dir = h.root.join("install");
     let exe = dir.join("accountswitcher.exe");
     copy(APP, &exe);
     h.set_env("ACCOUNTSWITCHER_INSTALL_DIR", &dir.display().to_string());
     h.set_env("ACCOUNTSWITCHER_UPDATE_FEED", &h.root.join("feed").display().to_string());
-    h.set_env("ACCOUNTSWITCHER_UPDATE_KEY", &key.public());
     exe
 }
 
-/// The copy running from `exe` other than `pid`, once there is one.
-fn restarted(h: &mut Harness, exe: &Path, pid: u32) -> Option<u32> {
-    let mut found = None;
-    wait(20, || {
-        found = h.copy_running_from(exe).filter(|p| *p != pid);
-        found.is_some()
-    });
-    found
-}
-
 #[test]
-fn installs_a_mandatory_release_in_the_background_soon_after_it_is_published() {
+fn a_newer_release_is_only_announced_never_installed() {
     let mut h = Harness::new("update");
-    let key = Key::new();
-    let exe = installed(&mut h, &key);
-    let child = h.spawn(&exe, &[]);
+    let exe = installed(&mut h);
+    let before = std::fs::read(&exe).unwrap();
+    let child = h.spawn(&exe, &["--settings"]);
     let pid = child.pid;
     h.app = Some(child);
-    assert!(wait(20, || h.window(pid, "AccountSwitcherPanel").is_some()));
-    // Nothing released yet; then a mandatory release appears while the app runs, with nobody
-    // touching it.
+    assert!(wait(20, || h.panel_open()));
+    // Nothing released yet; then a newer release appears while the app runs. However it is
+    // marked, the app must not download or install it by itself.
     std::thread::sleep(Duration::from_secs(2));
     let new = next(Version::current());
-    let build = build_as(new);
-    publish(&h.root.join("feed"), new, &build, &key, Some(new));
-    assert!(h.app.as_ref().unwrap().wait(Duration::from_secs(30)), "the old copy didn't make way");
-    let restarted = restarted(&mut h, &exe, pid).expect("the updated copy didn't start");
-    assert_eq!(update::file_version(&exe), Some(new));
-    assert_eq!(std::fs::read(&exe).unwrap(), build);
-    let panel = h.window(restarted, "AccountSwitcherPanel").expect("the updated copy's panel");
-    assert!(!unsafe { IsWindowVisible(panel) }.as_bool(), "a background update opened the panel");
-    assert!(wait(10, || !exe.with_extension("exe.old").exists()), "the replaced copy was left behind");
-    assert!(h.quit_copy(restarted));
-}
-
-#[test]
-fn an_update_that_cant_restart_the_app_says_so_when_the_panel_opens() {
-    use std::os::windows::fs::OpenOptionsExt;
-    let mut h = Harness::new("updatestuck");
-    let key = Key::new();
-    let exe = installed(&mut h, &key);
-    let new = next(Version::current());
-    publish(&h.root.join("feed"), new, &build_as(new), &key, Some(new));
-    let child = h.spawn(&exe, &["--open"]);
-    h.app = Some(child);
-    assert!(wait(20, || h.panel_open()));
-    assert!(wait(20, || update::file_version(&exe) == Some(new)), "the update wasn't installed");
-    // Something holds the new copy, so Windows can't start it.
-    let mut held = None;
-    assert!(wait(10, || {
-        held = std::fs::OpenOptions::new().read(true).share_mode(0).open(&exe).ok();
-        held.is_some()
-    }));
-    h.key(0x1B); // Escape closes the panel, and the app tries to restart
-    assert!(wait(5, || !h.panel_open()));
-    std::thread::sleep(Duration::from_secs(4));
-    assert!(!h.app.as_ref().unwrap().wait(Duration::ZERO), "the app ended without starting the new copy");
-    assert!(h.open_by_tray());
-    assert!(h.status().contains("Quit and start it again"), "status: {:?}", h.status());
-    drop(held);
-}
-
-#[test]
-fn waits_until_the_panel_is_closed_to_restart_into_an_update() {
-    let mut h = Harness::new("updatewait");
-    let key = Key::new();
-    let exe = installed(&mut h, &key);
-    let new = next(Version::current());
-    publish(&h.root.join("feed"), new, &build_as(new), &key, Some(new));
-    let child = h.spawn(&exe, &["--open"]);
-    let pid = child.pid;
-    h.app = Some(child);
-    assert!(wait(20, || h.panel_open()));
-    // The new version is put in place, but the copy in use keeps running.
-    assert!(wait(20, || update::file_version(&exe) == Some(new)), "the update wasn't installed");
-    std::thread::sleep(Duration::from_secs(3));
-    assert!(!h.app.as_ref().unwrap().wait(Duration::ZERO), "it restarted while the panel was open");
-    h.key(0x1B); // Escape closes the panel
-    assert!(h.app.as_ref().unwrap().wait(Duration::from_secs(20)), "it didn't restart once the panel closed");
-    let restarted = restarted(&mut h, &exe, pid).expect("the updated copy didn't start");
-    assert!(h.quit_copy(restarted));
-}
-
-#[test]
-fn an_update_waits_for_the_rank_read_after_a_switch() {
-    let mut h = Harness::new("updaterank");
-    let key = Key::new();
-    let exe = installed(&mut h, &key);
-    let riot = FakeRiotApi::start(&mut h);
-    riot.player("sample-daily", DAILY_ID, vec![(ACT_NOW, 13, 45)]);
-    h.add_account("Daily", "sample-daily", "made-up-1");
-    riot.state.lock().unwrap().hold_sign_in = true;
-    let child = h.spawn(&exe, &["--open"]);
-    let pid = child.pid;
-    h.app = Some(child);
-    assert!(wait(20, || h.panel_open()));
-    h.press("Sign in to Daily");
-    assert!(wait(60, || h.record("signin.txt").lines().count() == 1), "nothing was submitted");
-    // A mandatory release arrives while the app waits for the player to finish signing in.
-    let new = next(Version::current());
-    publish(&h.root.join("feed"), new, &build_as(new), &key, Some(new));
-    assert!(wait(20, || update::file_version(&exe) == Some(new)), "the update wasn't installed");
-    std::thread::sleep(Duration::from_secs(4));
-    assert!(!h.app.as_ref().unwrap().wait(Duration::ZERO), "it restarted while a rank was being read");
-    riot.state.lock().unwrap().hold_sign_in = false;
-    assert!(
-        wait(30, || h.rank_record("Daily") == Some(format!("{DAILY_ID} eu 13 45"))),
-        "{:?}",
-        h.rank_record("Daily")
+    publish(&h.root.join("feed"), new);
+    let announced = format!(
+        "Version {}. Update {new} available. Open the releases page to download it",
+        Version::current()
     );
-    assert!(h.app.as_ref().unwrap().wait(Duration::from_secs(30)), "it didn't restart once the read ended");
-    let restarted = restarted(&mut h, &exe, pid).expect("the updated copy didn't start");
-    assert!(h.quit_copy(restarted));
-}
-
-#[test]
-fn an_update_asked_for_during_a_switch_waits_for_it_to_finish() {
-    let mut h = Harness::new("updateasked");
-    let key = Key::new();
-    let exe = installed(&mut h, &key);
-    let riot = FakeRiotApi::start(&mut h);
-    riot.player("sample-daily", DAILY_ID, vec![(ACT_NOW, 13, 45)]);
-    h.add_account("Daily", "sample-daily", "made-up-1");
-    riot.state.lock().unwrap().hold_sign_in = true;
-    // The client takes a while to open, so the version is clicked while the switch is running.
-    h.set_env("FAKERIOT_MODE", "slow");
-    let new = next(Version::current());
-    publish(&h.root.join("feed"), new, &build_as(new), &key, Some(Version::current()));
-    let child = h.spawn(&exe, &["--open"]);
-    let pid = child.pid;
-    h.app = Some(child);
-    assert!(wait(20, || h.panel_open()));
-    h.press("Sign in to Daily");
-    assert!(wait(5, || !h.panel_open()));
-    // Starting the installed copy again opens the running one's panel.
-    assert!(h.spawn(&exe, &[]).wait(Duration::from_secs(10)));
-    assert!(wait(10, || h.panel_open()), "the panel didn't open");
-    h.press("Settings");
-    assert!(wait(5, || h.view().as_deref() == Some("Settings")), "{:?}", h.view());
-    let check = format!("Version {}. Check for updates", Version::current());
-    assert!(wait(10, || h.has(&check)), "{:?}", h.names());
-    h.press(&check);
-    assert!(wait(20, || update::file_version(&exe) == Some(new)), "the update wasn't installed");
-    // It neither quits the switch halfway nor the rank read that follows it.
-    let app = h.app.as_ref().unwrap();
-    assert!(wait(60, || app.wait(Duration::ZERO) || h.record("signin.txt").lines().count() == 1));
-    assert_eq!(h.record("signin.txt").lines().count(), 1, "it restarted in the middle of the switch");
-    // While it waits, Settings says the update is ready, not that it is still checking.
-    if !h.panel_open() {
-        assert!(h.open_by_tray(), "the panel didn't open");
-        h.press("Settings");
-    }
-    let ready = "Update ready. AccountSwitcher restarts soon";
-    assert!(wait(5, || h.has(ready)), "{:?}", h.names());
-    std::thread::sleep(Duration::from_secs(4));
-    assert!(!app.wait(Duration::ZERO), "it restarted while a rank was being read");
-    riot.state.lock().unwrap().hold_sign_in = false;
-    assert!(
-        wait(30, || h.rank_record("Daily") == Some(format!("{DAILY_ID} eu 13 45"))),
-        "{:?}",
-        h.rank_record("Daily")
-    );
-    assert!(h.app.as_ref().unwrap().wait(Duration::from_secs(30)), "it didn't restart once the read ended");
-    let restarted = restarted(&mut h, &exe, pid).expect("the updated copy didn't start");
-    assert!(h.quit_copy(restarted));
-}
-
-#[test]
-fn a_release_that_isnt_mandatory_is_installed_only_when_asked() {
-    let mut h = Harness::new("optional");
-    let key = Key::new();
-    let exe = installed(&mut h, &key);
-    // The newest mandatory version is the one already running, as when release.ps1 carries the
-    // previous minimum over to a release made without -Mandatory.
-    let new = next(Version::current());
-    publish(&h.root.join("feed"), new, &build_as(new), &key, Some(Version::current()));
-    let before = std::fs::read(&exe).unwrap();
-    let child = h.spawn(&exe, &["--settings"]);
-    let pid = child.pid;
-    h.app = Some(child);
-    assert!(wait(20, || h.panel_open()));
-    std::thread::sleep(Duration::from_secs(4));
-    assert_eq!(std::fs::read(&exe).unwrap(), before, "a release that isn't mandatory installed itself");
-    assert!(!h.app.as_ref().unwrap().wait(Duration::ZERO), "the app restarted");
-    // Clicking the version installs it.
-    let check = format!("Version {}. Check for updates", Version::current());
-    assert!(wait(10, || h.has(&check)), "{:?}", h.names());
-    h.press(&check);
-    assert!(h.app.as_ref().unwrap().wait(Duration::from_secs(30)), "asking didn't install it");
-    let restarted = restarted(&mut h, &exe, pid).expect("the updated copy didn't start");
-    assert_eq!(update::file_version(&exe), Some(new));
-    assert!(h.quit_copy(restarted));
-}
-
-#[test]
-fn refuses_an_update_signed_by_another_key() {
-    let mut h = Harness::new("badsig");
-    let key = Key::new();
-    let exe = installed(&mut h, &key);
-    // Even one that says it is mandatory.
-    let new = next(Version::current());
-    publish(&h.root.join("feed"), new, &build_as(new), &Key::new(), Some(new));
-    let before = std::fs::read(&exe).unwrap();
-    let child = h.spawn(&exe, &["--settings"]);
-    h.app = Some(child);
-    assert!(wait(20, || h.panel_open()));
-    // The background check refuses it quietly; asking shows why.
+    assert!(wait(20, || h.has(&announced)), "{:?}", h.names());
     std::thread::sleep(Duration::from_secs(3));
-    assert_eq!(std::fs::read(&exe).unwrap(), before, "the installed copy changed");
-    let check = format!("Version {}. Check for updates", Version::current());
-    assert!(wait(10, || h.has(&check)), "{:?}", h.names());
-    h.press(&check);
-    assert!(wait(20, || h.status().contains("couldn't be verified")), "status: {:?}", h.status());
+    assert_eq!(std::fs::read(&exe).unwrap(), before, "a newer release installed itself");
+    assert!(!h.app.as_ref().unwrap().wait(Duration::ZERO), "the app restarted into an update");
+    assert_eq!(h.copy_running_from(&exe), Some(pid), "another copy started");
+    // Clicking the announcement is the user's action (it opens the releases page; a test
+    // profile opens no browser) and still installs nothing.
+    h.press(&announced);
+    std::thread::sleep(Duration::from_secs(2));
+    assert_eq!(std::fs::read(&exe).unwrap(), before, "clicking the announcement installed it");
     assert!(!h.app.as_ref().unwrap().wait(Duration::ZERO), "the app quit");
-    assert_eq!(std::fs::read(&exe).unwrap(), before, "the installed copy changed");
 }
 
 #[test]
 fn says_when_it_is_up_to_date() {
     let mut h = Harness::new("current");
-    let key = Key::new();
-    let exe = installed(&mut h, &key);
-    publish(&h.root.join("feed"), Version::current(), &std::fs::read(APP).unwrap(), &key, None);
+    let exe = installed(&mut h);
+    publish(&h.root.join("feed"), Version::current());
     let child = h.spawn(&exe, &["--settings"]);
     h.app = Some(child);
     assert!(wait(20, || h.panel_open()));
@@ -2906,7 +2646,7 @@ fn says_when_it_is_up_to_date() {
     h.press(&check);
     let done = format!("Version {}, up to date. Check for updates", Version::current());
     assert!(wait(20, || h.has(&done)), "{:?}", h.names());
-    assert!(!h.names().iter().any(|n| n.starts_with("Update to")));
+    assert!(!h.names().iter().any(|n| n.contains("available")));
 }
 
 #[test]

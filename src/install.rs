@@ -1,7 +1,7 @@
 //! Where the app lives: `%LOCALAPPDATA%\Programs\AccountSwitcher\accountswitcher.exe`.
 //!
 //! A release build started from anywhere else (a fresh download, say) copies itself there and
-//! starts that copy, so "Start with Windows", the pinned tray icon and updates all refer to one
+//! starts that copy, so "Start with Windows", the pinned tray icon and update checks all refer to one
 //! place. Debug builds never install themselves, except under a test profile with its own folder.
 
 use std::path::{Path, PathBuf};
@@ -20,7 +20,7 @@ pub fn exe() -> Option<PathBuf> {
     profile::install_dir().map(|d| d.join(EXE_NAME))
 }
 
-/// Whether this build installs itself and updates (release builds; debug only under a test
+/// Whether this build installs itself and checks for updates (release builds; debug only under a test
 /// profile that names its own install folder).
 pub fn enabled() -> bool {
     !cfg!(debug_assertions) || profile::name().is_some() && profile::install_dir().is_some()

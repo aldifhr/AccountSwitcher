@@ -21,6 +21,10 @@ use crate::{profile, riot};
 pub const SIGNIN_TIMEOUT: Duration = Duration::from_secs(120);
 /// How long a game gets to close normally before it is ended.
 pub const GAME_GRACE: Duration = Duration::from_secs(8);
+/// How long the Riot Client and a leftover Deceive get to close after being asked (WM_CLOSE)
+/// before they are ended. Closing the client's window only hides it in the tray, so this is
+/// short: it gives the client a chance to shut down cleanly, then the switch proceeds.
+pub const CLIENT_GRACE: Duration = Duration::from_secs(2);
 /// How long to keep trying to forget the client's saved session while another program holds its file.
 const SESSION_GRACE: Duration = Duration::from_secs(2);
 
@@ -163,13 +167,14 @@ pub fn run(
         go_on()?;
         return Err(format!("{names_of_games} didn't close, so the account wasn't switched."));
     }
-    // The client keeps no unsaved work, and closing its window only hides it in the tray. A Deceive
+    // The client keeps no unsaved work, and closing its window only hides it in the tray, so it
+    // is asked to close and given a short grace before being ended. A Deceive
     // left from an earlier switch would stop a new one at its "close the Riot Client?" question, or
     // attach itself to the new client; it keeps nothing worth saving either. Both end together.
     go_on()?;
     let mut stale = procs::find(riot::CLIENT_EXES, &dir);
     stale.extend(deceive.map(|d| deceive_procs(&d.exe)).unwrap_or_default());
-    if !procs::close(&stale, Duration::ZERO, stopped) {
+    if !procs::close(&stale, CLIENT_GRACE, stopped) {
         go_on()?;
         return Err("The Riot Client didn't close, so the account wasn't switched.".into());
     }

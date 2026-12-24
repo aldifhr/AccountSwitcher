@@ -255,9 +255,9 @@ pub fn run(dir: &str) {
     shots.push(("17-settings-checking", u, light, 1.0));
     let mut u = sample();
     u.view = View::Settings;
-    u.updates = Updates::Ready;
+    u.updates = Updates::Available(accountswitcher::update::Version(0, 4, 0));
     u.deceive_choosing = true;
-    shots.push(("17b-settings-update-ready-choosing-deceive", u, dark, 1.0));
+    shots.push(("17b-settings-update-available-choosing-deceive", u, dark, 1.0));
 
     let deceive = r"C:\Users\someone\AppData\Local\AccountSwitcher\Deceive\25dc5427affed66a\Deceive.exe";
     let chosen = |mut u: Ui| {

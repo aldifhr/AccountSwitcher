@@ -228,14 +228,10 @@ pub struct App {
     field_colours: theme::FieldColours,
     /// A failed switch, shown when the panel next opens.
     pending_error: Option<String>,
-    /// An update check or install is running on its worker thread.
+    /// An update check is running on its worker thread.
     updating: bool,
     /// The user asked for the running check (Settings shows how it went).
     update_asked: bool,
-    /// The version swapped in on disk, waiting to restart into.
-    updated_to: Option<update::Version>,
-    /// The user asked for that update: restart as soon as no work is running, back into the panel.
-    restart_asked: bool,
     /// The running switch: its number in `SWITCHES` and the flag that stops it. A stopped switch's
     /// worker may still be finishing a step; its result is then ignored.
     switch: Option<(u64, Arc<AtomicBool>)>,
@@ -1383,8 +1379,6 @@ fn main() {
             pending_error: None,
             updating: false,
             update_asked: false,
-            updated_to: None,
-            restart_asked: false,
             switch: None,
             reading_ranks: 0,
             ranks_read_at: None,

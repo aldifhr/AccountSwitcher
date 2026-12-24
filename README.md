@@ -2,7 +2,9 @@
 
 **Switch between your Riot accounts in one click.**
 
-[![Downloads](https://raw.githubusercontent.com/ahizechi/AccountSwitcher/badges/downloads.svg)](https://github.com/ahizechi/AccountSwitcher/releases)
+This is a fork of [ahizechi/AccountSwitcher](https://github.com/ahizechi/AccountSwitcher) (MIT). It differs mainly
+in updates and releases: this fork never downloads or installs an update by itself, and its releases are built by
+public CI from this source (see [Updates](#updates)).
 
 Save your Riot accounts once, then pick one from the taskbar. AccountSwitcher closes the game, reopens the Riot
 Client and signs you in, so you don't have to type a username and password again. It can also start VALORANT,
@@ -20,7 +22,9 @@ https://github.com/user-attachments/assets/82af39c6-5057-4a42-ba62-c2f7ce56bca6
 
 You need Windows 10 or 11 and the Riot Client.
 
-1. Download the `.exe` from the [latest release](https://github.com/ahizechi/AccountSwitcher/releases/latest).
+1. Download the `.exe` from the [latest release](https://github.com/aldifhr/AccountSwitcher/releases/latest).
+   To check it, compare its SHA-256 with the same release's `SHA256SUMS.txt`:
+   `Get-FileHash .\AccountSwitcher-<version>.exe -Algorithm SHA256` in PowerShell.
 2. Open it. If Windows shows **Windows protected your PC**, click **More info**, then **Run anyway**. Windows shows
    this for apps from small developers that haven't paid for a code-signing certificate.
 3. That's it. AccountSwitcher installs itself, starts, and adds its icon to the taskbar, next to the clock. You can
@@ -72,8 +76,11 @@ Good to know:
 
 ## Updates
 
-AccountSwitcher never moves you to a new version on its own, except for an important update, which installs in the
-background. To get the newest version any time, open **Settings** and click the version number.
+AccountSwitcher never downloads or installs an update by itself — there is no automatic or mandatory update. It
+checks this fork's GitHub releases every 10 minutes and, when a newer version exists, says so in **Settings**.
+Clicking that notice opens the [releases page](https://github.com/aldifhr/AccountSwitcher/releases/latest) in your
+browser; you download the new `.exe` yourself, can verify its SHA-256 against the release's `SHA256SUMS.txt`, and
+run it to install. To check any time, open **Settings** and click the version number.
 
 ## Privacy
 
@@ -96,7 +103,7 @@ your PC while it's open. Riot doesn't document either for other apps. The ranks 
 
 ## Questions and problems
 
-Something not working? [Report it here](https://github.com/ahizechi/AccountSwitcher/issues). If you've found a
+Something not working? [Report it here](https://github.com/aldifhr/AccountSwitcher/issues). If you've found a
 security problem, please follow [SECURITY.md](SECURITY.md) instead of posting it publicly.
 
 Developers: see [building from source](docs/building.md).
